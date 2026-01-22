@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SKILL-SWAP | Real Voice Sync</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;800&display=swap');
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background: #f8fafc; }
+        .page { display: none; }
+        .page.active { display: block; animation: slideUp 0.4s ease-out; }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .voice-active { background: linear-gradient(135deg, #4f46e5, #9333ea); }
+        .bar { width: 3px; height: 100%; background: white; border-radius: 10px; animation: bounce 0.8s infinite; }
+        @keyframes bounce { 0%, 100% { transform: scaleY(0.3); } 50% { transform: scaleY(1); } }
+        .admin-modal { display: none; position: fixed; inset: 0; z-index: 9999; background: rgba(15, 23, 42, 0.9); backdrop-filter: blur(8px); }
+        .admin-modal.active { display: flex; }
+    </style>
+</head>
+<body class="text-slate-900">
+
+    <nav class="bg-white/80 backdrop-blur-md sticky top-0 z-50 border-b border-slate-200 px-6 h-20 flex items-center justify-between">
+        <div class="flex items-center gap-3 cursor-pointer" onclick="showPage('home')">
+            <div class="w-10 h-10 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-lg"><i class="fas fa-headset"></i></div>
+            <span class="text-xl font-extrabold italic tracking-tighter">SkillSwap<span class="text-indigo-600">.pro</span></span>
+        </div>
+        <div id="nav-user" class="hidden flex items-center gap-4">
+            <span id="display-name" class="text-sm font-bold text-slate-700"></span>
+            <button onclick="logout()" class="text-red-500 hover:scale-110 transition"><i class="fas fa-power-off"></i></button>
+        </div>
+    </nav>
+
+    <div id="voice-bar" class="hidden voice-active w-full p-4 text-white shadow-2xl">
+        <div class="max-w-7xl mx-auto flex items-center justify-between">
+            <div class="flex items-center gap-4">
+                <div class="flex gap-1 h-5">
+                    <div class="bar" style="animation-delay: 0.1s"></div>
+                    <div class="bar" style="animation-delay: 0.3s"></div>
+                    <div class="bar" style="animation-delay: 0.2s"></div>
+                </div>
+                <span class="text-sm font-bold uppercase tracking-widest">Ovozli muloqot faol</span>
+            </div>
+            <button onclick="endCall()" class="bg-white/20 hover:bg-white/40 px-6 py-2 rounded-xl text-xs font-bold">Yakunlash</button>
+        </div>
+    </div>
+
+    <div id="call-modal" class="hidden fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm p-6">
+        <div class="bg-white rounded-[40px] p-10 max-w-sm w-full text-center shadow-2xl">
+            <div class="w-20 h-20 bg-indigo-100 text-indigo-600 rounded-full flex items-center justify-center text-3xl mx-auto mb-6 animate-pulse">
+                <i class="fas fa-phone-alt"></i>
+            </div>
+            <h2 id="caller-name" class="text-2xl font-black mb-2">Noma'lum</h2>
+            <p class="text-slate-400 text-sm mb-8 font-bold">SIZ BILAN GAPLASHMOQCHI</p>
+            <div class="flex gap-4">
+                <button onclick="acceptCall()" class="flex-1 bg-green-500 text-white py-4 rounded-2xl font-bold shadow-lg shadow-green-100">Qabul qilish</button>
+                <button onclick="rejectCall()" class="flex-1 bg-red-500 text-white py-4 rounded-2xl font-bold shadow-lg shadow-red-100">Rad etish</button>
+            </div>
+        </div>
+    </div>
+
+    <main class="max-w-7xl mx-auto px-6 py-12">
+        <div id="page-home" class="page active">
+            <h1 class="text-4xl font-black italic mb-12">Foydalanuvchilar</h1>
+            <div id="skill-feed" class="grid grid-cols-1 md:grid-cols-3 gap-8"></div>
+        </div>
+
+        <div id="page-auth" class="page py-20">
+            <div class="max-w-md mx-auto bg-white p-10 rounded-[40px] shadow-2xl">
+                <h2 class="text-3xl font-black mb-8 italic">Profil yarating</h2>
+                <input type="text" id="reg-name" placeholder="Ismingiz" class="w-full p-4 bg-slate-50 rounded-2xl mb-4 outline-none border-2 border-transparent focus:border-indigo-500">
+                <input type="text" id="reg-skill" placeholder="Nima o'rgatasiz?" class="w-full p-4 bg-slate-50 rounded-2xl mb-6 outline-none border-2 border-transparent focus:border-indigo-500">
+                <button onclick="handleAuth()" class="w-full bg-indigo-600 text-white py-4 rounded-2xl font-bold shadow-xl shadow-indigo-100">Baza ga qo'shilish</button>
+            </div>
+        </div>
+    </main>
+
+    <div id="admin-modal" class="admin-modal items-center justify-center p-6">
+        <div class="bg-white w-full max-w-4xl h-[70vh] rounded-[40px] flex flex-col p-8 overflow-y-auto">
+            <h2 class="text-2xl font-black mb-6 italic">Admin Dashboard</h2>
+            <div id="admin-user-list" class="space-y-4"></div>
+            <button onclick="toggleAdmin()" class="mt-auto bg-slate-900 text-white py-4 rounded-2xl font-bold">Yopish</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getDatabase, ref, set, onValue, push, update, remove, get, onChildAdded } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-database.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyBZpkJp89oHw9KM8VtHA6QMA_xyvmeetgI",
+            authDomain: "skillswap-60909.firebaseapp.com",
+            projectId: "skillswap-60909",
+            storageBucket: "skillswap-60909.firebasestorage.app",
+            messagingSenderId: "554263963004",
+            appId: "1:554263963004:web:910b4fdb9df7e8af7b70f9",
+            measurementId: "G-TZQ0G23L0P",
+            databaseURL: "https://skillswap-60909-default-rtdb.firebaseio.com/"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getDatabase(app);
+        let myId = localStorage.getItem('ss_id');
+        let peerConnection;
+        let localStream;
+        const rtcConfig = { iceServers: [{ urls: "stun:stun.l.google.com:19302" }] };
+
+        // --- AUTH & USER LIST ---
+        window.handleAuth = async () => {
+            const name = document.getElementById('reg-name').value;
+            const skill = document.getElementById('reg-skill').value;
+            if(!name || !skill) return;
+            const id = "SS-" + Math.floor(1000 + Math.random() * 9000);
+            await set(ref(db, 'users/' + id), { id, name, skill });
+            localStorage.setItem('ss_id', id);
+            location.reload();
+        };
+
+        onValue(ref(db, 'users/'), (snapshot) => {
+            const users = snapshot.val();
+            const feed = document.getElementById('skill-feed');
+            const adminList = document.getElementById('admin-user-list');
+            if(!users) return;
+            feed.innerHTML = ""; adminList.innerHTML = "";
+            Object.keys(users).forEach(id => {
+                const u = users[id];
+                if(id === myId) document.getElementById('display-name').innerText = u.name;
+                feed.innerHTML += `
+                    <div class="bg-white p-8 rounded-[40px] border border-slate-100 shadow-sm hover:shadow-2xl transition-all group">
+                        <div class="bg-slate-50 px-3 py-1 rounded-lg text-[10px] font-bold w-fit mb-4">${u.id}</div>
+                        <h3 class="text-2xl font-black mb-6">${u.name}</h3>
+                        <p class="text-sm font-bold text-slate-400 uppercase mb-6 italic">${u.skill}</p>
+                        <button onclick="startCall('${u.id}')" class="w-full py-4 bg-slate-900 text-white rounded-2xl font-bold hover:bg-indigo-600 transition shadow-xl">Ovozli muloqot</button>
+                    </div>`;
+                adminList.innerHTML += `<div class="p-4 bg-slate-50 rounded-2xl flex justify-between font-bold text-sm"><span>${u.name} (${u.id})</span><button onclick="deleteUser('${u.id}')" class="text-red-500">O'chirish</button></div>`;
+            });
+        });
+
+        // --- CORE WEBRTC VOICE LOGIC ---
+        async function setupWebRTC(targetId, isCaller) {
+            peerConnection = new RTCPeerConnection(rtcConfig);
+            localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            localStream.getTracks().forEach(track => peerConnection.addTrack(track, localStream));
+
+            peerConnection.ontrack = (event) => {
+                const audio = new Audio();
+                audio.srcObject = event.streams[0];
+                audio.play();
+            };
+
+            peerConnection.onicecandidate = (event) => {
+                if(event.candidate) {
+                    const candidateRef = push(ref(db, `iceCandidates/${targetId}`));
+                    set(candidateRef, JSON.stringify(event.candidate));
+                }
+            };
+
+            onChildAdded(ref(db, `iceCandidates/${myId}`), (snapshot) => {
+                const candidate = new RTCIceCandidate(JSON.parse(snapshot.val()));
+                peerConnection.addIceCandidate(candidate);
+            });
+        }
+
+        window.startCall = async (targetId) => {
+            if(!myId) return showPage('auth');
+            await setupWebRTC(targetId, true);
+            const offer = await peerConnection.createOffer();
+            await peerConnection.setLocalDescription(offer);
+            await set(ref(db, 'calls/' + targetId), { callerId: myId, callerName: document.getElementById('display-name').innerText, offer: JSON.stringify(offer), status: 'ringing' });
+            alert("Ulanish kutilmoqda...");
+            
+            onValue(ref(db, `calls/${targetId}/answer`), async (snap) => {
+                if(snap.val() && !peerConnection.currentRemoteDescription) {
+                    await peerConnection.setRemoteDescription(new RTCSessionDescription(JSON.parse(snap.val())));
+                    document.getElementById('voice-bar').classList.remove('hidden');
+                }
+            });
+        };
+
+        if(myId) {
+            onValue(ref(db, 'calls/' + myId), async (snapshot) => {
+                const call = snapshot.val();
+                if(call && call.status === 'ringing') {
+                    document.getElementById('call-modal').classList.remove('hidden');
+                    document.getElementById('caller-name').innerText = call.callerName;
+                }
+            });
+        }
+
+        window.acceptCall = async () => {
+            const snap = await get(ref(db, 'calls/' + myId));
+            const call = snap.val();
+            await setupWebRTC(call.callerId, false);
+            await peerConnection.setRemoteDescription(new RTCSessionDescription(JSON.parse(call.offer)));
+            const answer = await peerConnection.createAnswer();
+            await peerConnection.setLocalDescription(answer);
+            await update(ref(db, 'calls/' + myId), { answer: JSON.stringify(answer), status: 'active' });
+            document.getElementById('call-modal').classList.add('hidden');
+            document.getElementById('voice-bar').classList.remove('hidden');
+        };
+
+        window.rejectCall = () => { remove(ref(db, 'calls/' + myId)); location.reload(); };
+        window.endCall = () => { location.reload(); };
+        window.deleteUser = (id) => remove(ref(db, 'users/' + id));
+        window.logout = () => { localStorage.clear(); location.reload(); };
+        window.showPage = (p) => { document.querySelectorAll('.page').forEach(e => e.classList.remove('active')); document.getElementById('page-'+p).classList.add('active'); };
+        window.toggleAdmin = () => document.getElementById('admin-modal').classList.toggle('active');
+        window.onkeydown = (e) => { if(e.ctrlKey && e.altKey && e.key === 's') toggleAdmin(); };
+
+        window.onload = () => { if(myId) showPage('home'); else showPage('auth'); };
+    </script>
+</body>
+</html>
